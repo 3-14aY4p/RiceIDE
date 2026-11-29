@@ -1,0 +1,426 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+package Compiler;
+
+import com.fathzer.soft.javaluator.DoubleEvaluator;
+import java.util.HashMap;
+import java.util.Stack;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ *
+ * @author tianmei
+ */
+public class MyInterpreter {
+
+    // marking comments
+    final static String COMNTPRFX = "#";
+
+    // atomic values
+    final static String INTGR = "-?[0-9]+";
+    final static String DECML = "-?[0-9]+\\.[0-9]+";
+    final static String STRNG = "\"[^\"\\r\\n]*\"";
+    final static String BOOLN = "true|false";
+
+    // variable
+    final static String IDENT = "[A-Za-z_][A-Za-z0-9_]*";
+
+    // operator types
+    final static String AOPRT = "\\+|-|\\*|\\/|\\(|\\)";
+    final static String ROPRT = "<|>|<=|>=|!=|==";
+    final static String LOPRT = "&&|\\|\\||!\b";          // leaving this one out for now
+
+    // for expressions
+    final static String AOPRND = "(" + IDENT + "|" + INTGR + "|" + DECML + ")";
+    final static String BOPRND = "(" + AOPRND + "|" + BOOLN + ")";
+    final static String OPRTR = "(" + AOPRT + "|" + ROPRT + ")";
+
+    final static String EXPR
+            = "(" + BOPRND + "(" + "\\s*" + OPRTR + "\\s*" + BOPRND + ")+" + ")";
+
+    // for evaluating evals inside evals
+    final static String OPRVL = "(" + BOPRND + "|" + EXPR + ")";
+    final static String AEXPR
+            = "(" + AOPRND + "(" + "\\s*" + "(" + AOPRT + ")" + "\\s*" + AOPRND + ")+" + ")";
+    // this one allows arithmetic inside it as well
+    final static String REXPR
+            = "(" + OPRVL + "(" + "\\s*" + "(" + ROPRT + ")" + "\\s*" + OPRVL + ")+" + ")";
+
+    final static String VALUE = "(?:"
+            + IDENT + "|"
+            + INTGR + "|"
+            + DECML + "|"
+            + STRNG + "|"
+            + BOOLN + "|"
+            + EXPR + ")";
+
+    // keywords
+    final static String DTYPE = "(int|dec|str|boo)";
+
+    // grammar rules
+    final static String GRAMMAR_VAR = "\\s*" + DTYPE + "\\s+"
+            + "(" + IDENT + ")\\s*<-\\s*"
+            + "(" + VALUE + ")\\s*;\\s*";
+
+    // too tired of passing around this shit, 
+    // so just give them the SSOT instead!!!!
+    private static Stack<HashMap<String, Object>> VARIABLES = new Stack<>();
+
+    public static void main(String[] args) {
+        VARIABLES.add(parseVariableAssignment(0, "int test <- 6+6;"));
+        System.out.println(parsePrintStatement(1, "echo test;"));
+    }
+
+    // MAIN FUNCTION
+    public static void compileCode() {
+    }
+
+    // determine what type of block the line is
+    public static void parseLines() {
+    }
+
+    public static HashMap<String, Object> parsePrintStatement(int lnum, String codeBlock) {
+        // return value
+        HashMap<String, Object> valueMap = new HashMap<>();
+
+        Pattern p = Pattern.compile("\\s*echo\\s+(.*)\\s*;");
+        Matcher m = p.matcher(codeBlock);
+
+        if (!m.find()) {
+            valueMap.put("ERROR", "INVALID SYNTAX: Invalid 'print' structure.");
+            return valueMap;
+        }
+        // extracted string
+        String extr = m.group(1);
+        String stmt = "";
+
+        if (extr.contains("\"")) {
+            if (extr.matches("\\\"(.*)\\\"")) {
+                // remove "" and extract inside string
+                stmt = extr.replaceAll("\\\"", "");
+            } else {
+                valueMap.put("ERROR", "Missing [\"] at the start/end of string.");
+                return valueMap;
+            }
+        } else if (extr.contains(INTGR + "|" + DECML + "|" + BOOLN)) {
+            stmt = extr;    // print value as is
+        } else if (extr.matches(IDENT)) {
+            HashMap<String, Object> var = retrieveVariable(extr);
+            if (var == null) {
+                valueMap.put("ERROR", "Variable '" + extr + "' doesn't exist");
+                return valueMap;
+            }
+            // extract needed information from retrieved variable
+            var varValue = var.get("VALUE");
+            int varLnum = (int) var.get("LNUM");
+            if (lnum > varLnum) {
+                stmt = (String) varValue;
+            }
+        } else if (extr.matches(EXPR)) {
+            // TODO: evaluate expressions
+            System.out.println(extr);
+        }
+
+        valueMap.put("TEXT", stmt);
+        return valueMap;
+    }
+
+    public static HashMap<String, Object> parseVariableAssignment(int lnum, String codeBlock) {
+        // return value
+        HashMap<String, Object> valueMap = new HashMap<>();
+
+        Pattern p = Pattern.compile(GRAMMAR_VAR);
+        Matcher m = p.matcher(codeBlock);
+
+        if (!m.find()) {
+            valueMap.put("ERROR", "INVALID SYNTAX: Invalid 'declaration' structure.");
+            return valueMap;
+        }
+        String dtype = m.group(1);
+        String ident = m.group(2);
+        String value = m.group(3);
+
+        boolean isTypeValid = false;
+
+        // first filter out the values that match IDENT and EXPR
+        // we will check for the dtype of expression again later
+        if (value.matches(IDENT)) {
+            HashMap<String, Object> var = retrieveVariable(value);
+            if (var == null) {
+                valueMap.put("ERROR", "Variable '" + value + "' doesn't exist.");
+                return valueMap;
+            }
+            // extract all information from retrieved variable
+            String varIdent = (String) var.get("IDENT");
+            String varDtype = (String) var.get("DTYPE");
+            var varValue = var.get("VALUE");
+            int varLnum = (int) var.get("LNUM");
+
+            if (dtype.equals(varDtype) && lnum > varLnum) {
+                valueMap.put("DTYPE", varDtype);
+                valueMap.put("IDENT", varIdent);
+                valueMap.put("VALUE", varValue);
+            }
+        } else if (value.matches(EXPR)) {
+            HashMap<String, Object> evalResult = evaluateExpression(value);
+            if (evalResult.containsKey("ERROR")) {
+                return evalResult;
+            }
+            if (dtype.equals("int")) {
+                Double decVal = (Double) evalResult.get("RESULT");
+                int intVal = decVal.intValue();
+                value = String.valueOf(intVal);
+            } else {
+                value = String.valueOf(evalResult.get("RESULT"));
+            }
+        }
+
+        switch (dtype) {
+            case "int" -> {
+                if (value.matches(INTGR)) {
+                    isTypeValid = true;
+                }
+            }
+            case "dec" -> {
+                if (value.matches(DECML)) {
+                    isTypeValid = true;
+                }
+            }
+            case "str" -> {
+                if (value.matches(STRNG)) {
+                    isTypeValid = true;
+                }
+            }
+            case "boo" -> {
+                if (value.matches(BOOLN)) {
+                    isTypeValid = true;
+                }
+            }
+            default ->
+                isTypeValid = false;
+        }
+
+        // set values for return
+        if (isTypeValid) {
+            valueMap.put("DTYPE", dtype);
+            valueMap.put("IDENT", ident);
+            valueMap.put("VALUE", value);
+        } else {
+            valueMap.put("ERROR", "Value does not match datatype.");
+        }
+        return valueMap;
+    }
+
+    public static void parseConditionStatement() {
+    }
+
+    // for grouping if-statements into one string
+    public static String groupIntoBlock() {
+
+        return "";
+    }
+
+    // retrieve matching variables
+    public static HashMap<String, Object> retrieveVariable(String identifier) {
+        // dictionary to be returned
+        HashMap<String, Object> variable = new HashMap<>();
+        for (HashMap var : VARIABLES) {
+            String varDtype = (String) var.get("DTYPE");
+            String varIdent = (String) var.get("IDENT");
+            var varValue = var.get("VALUE");
+            int varLnum = (int) var.get("LNUM");
+
+            if (identifier.equals(varIdent)) {
+                variable.put("DTYPE", varDtype);
+                variable.put("IDENT", varIdent);
+                variable.put("VALUE", varValue);
+                variable.put("LNUM", varLnum);
+
+                return variable;
+            }
+        }
+        // if none was found
+        return null;
+    }
+
+    public static boolean integerToBoolean(int number) {
+        return number == 1;
+    }
+
+    public static int booleanToInteger(String boolName) {
+        if (boolName.equals("true")) {
+            return 1;
+        }
+        return 0;
+    }
+
+    // convert into numbers to prep for evaluating expressions
+    public static String sanitizeExpression(String expression) {
+        String fstring = expression;
+        for (String s : expression.split(OPRTR)) {
+            s = s.strip();
+            if (s.matches(BOOLN)) {
+                fstring = fstring.replace(s,
+                        String.valueOf(booleanToInteger(s)));
+            } else if (s.matches(IDENT)) {
+                HashMap<String, Object> variable = retrieveVariable(s);
+                if (variable == null) {
+                    return "Variable '" + s + "' doesn't exist.";
+                }
+                fstring = fstring.replace(s, String.valueOf(variable.get("VALUE")));
+            }
+        }
+        return fstring;
+    }
+
+    public static HashMap<String, Object> evaluateExpression(String expression) {
+        // dictionary to be returned
+        HashMap<String, Object> result = new HashMap<>();
+
+        // replace words into numeric values
+        String sanitizedExpr = sanitizeExpression(expression);
+
+        Pattern p = Pattern.compile(ROPRT);
+        Matcher m = p.matcher(sanitizedExpr);
+
+        if (m.find()) {
+            String fstring = sanitizedExpr;
+            for (String s : sanitizedExpr.split(ROPRT)) {
+                s = s.strip();
+
+                HashMap<String, Object> evalResult = evaluateArithmeticExpression(s);
+                if (evalResult.containsKey("ERROR")) {
+                    return evalResult;
+                }
+                fstring = fstring.replace(s, String.valueOf(evalResult.get("RESULT")));
+            }
+            result = evaluateRelationalExpression(fstring);
+        } else {
+            result = evaluateArithmeticExpression(sanitizedExpr);
+        }
+        return result;
+    }
+
+    // uses Javaluator from Maven repository
+    public static HashMap<String, Object> evaluateArithmeticExpression(String expression) {
+        // dictionary to be returned
+        HashMap<String, Object> result = new HashMap<>();
+
+        try {
+            DoubleEvaluator evaluator = new DoubleEvaluator();
+            double evalResult = evaluator.evaluate(expression);
+
+            result.put("RESULT", evalResult);
+        } catch (Exception e) {
+            result.put("ERROR", "Illegal arithmetic expression.");
+        }
+        return result;
+    }
+
+    public static HashMap<String, Object> evaluateRelationalExpression(String expression) {
+        // dictionary to be returned
+        HashMap<String, Object> result = new HashMap<>();
+
+        try {
+            // split source code per horizontal whitespace character
+            char[] tokens = expression.toCharArray();
+
+            Stack<String> operators = new Stack();
+            Stack<Double> values = new Stack();
+
+            for (int i = 0; i < tokens.length; i++) {
+                if (Character.isWhitespace(tokens[i])) {
+                    continue;
+                }
+                // build into a string and push into operands
+                // until relational operator is encountered
+                if (Character.isDigit(tokens[i]) || tokens[i] == '.') {
+                    StringBuilder sb = new StringBuilder();
+
+                    while (i < tokens.length
+                            && (Character.isLetterOrDigit(tokens[i]) || tokens[i] == '.')) {
+                        sb.append(tokens[i]);
+                        i++;
+                    }
+                    values.push(Double.valueOf(sb.toString()));
+                    i--; // decrement for the extra increment earlier
+                } else if (tokens[i] == '(') {
+                    operators.push(String.valueOf(tokens[i]));
+                } else if (tokens[i] == ')') {
+                    while (!operators.peek().equals("(")) {
+                        values.push(applyRelationalOperator(
+                                operators.pop(),
+                                values.pop(),
+                                values.pop()
+                        ));
+                    }
+                    operators.pop(); // Pop the '('
+                } else if (tokens[i] == '<'
+                        || tokens[i] == '>'
+                        || tokens[i] == '!'
+                        || tokens[i] == '=') {
+                    StringBuilder sb = new StringBuilder();
+
+                    while (i < tokens.length
+                            && tokens[i] == '<'
+                            || tokens[i] == '>'
+                            || tokens[i] == '!'
+                            || tokens[i] == '=') {
+                        sb.append(tokens[i]);
+                        i++;
+                    }
+                    operators.push(sb.toString());
+                    i--;
+                }
+            }
+            while (!operators.isEmpty()) {
+                values.push(applyRelationalOperator(
+                        operators.pop(),
+                        values.pop(),
+                        values.pop()
+                ));
+            }
+            String res = Boolean.toString(integerToBoolean(values.pop().intValue()));
+            result.put("RESULT", res);
+        } catch (Exception e) {
+            result.put("ERROR", "Illegal relational expression.");
+        }
+        return result;
+    }
+
+    public static boolean hasPrecedence(String operator1, String operator2) {
+        if (operator2 == "(" || operator2 == ")") {
+            return false;
+        }
+        return (operator1 != "<" && operator1 != ">" && operator1 != "<=" && operator1 != ">=")
+                || (operator2 != "!=" && operator2 != "==");
+    }
+
+    public static double applyRelationalOperator(
+            String operator, double b, double a) {
+        boolean result = false;
+
+        switch (operator) {
+            case "<" ->
+                result = a < b;
+            case ">" ->
+                result = a > b;
+            case "<=" ->
+                result = a <= b;
+            case ">=" ->
+                result = a >= b;
+            case "!=" ->
+                result = a != b;
+            case "==" ->
+                result = a == b;
+
+            default ->
+                throw new AssertionError();
+        }
+
+        return booleanToInteger(String.valueOf(result));
+    }
+}
