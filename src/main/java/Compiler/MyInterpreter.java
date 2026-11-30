@@ -31,7 +31,7 @@ public class MyInterpreter {
 
     // operator types
     final static String AOPRT = "\\+|-|\\*|\\/|\\(|\\)";
-    final static String ROPRT = "<|>|<=|>=|!=|==";
+    final static String ROPRT = "<|>|<<|>>|<>|><";
     final static String LOPRT = "&&|\\|\\||!\b";          // leaving this one out for now
 
     // for expressions
@@ -329,86 +329,92 @@ public class MyInterpreter {
                     valueMap.put("LNUM", lnum + i);
                     return valueMap;
                 }
+
                 String cond = m.group(2);
                 if (cond.isBlank()) {
-                    valueMap.put("ERROR", "Invalid condition.");
+                    valueMap.put("ERROR", "Condition is blank.");
                     valueMap.put("LNUM", lnum + i);
                     return valueMap;
                 }
-                
+
                 StringBuilder sb = new StringBuilder();
-                if (cond.matches(IDENT)) {
-                    HashMap<String, Object> result = retrieveVariable(cond);
+                String boolResult;
+
+                HashMap<String, Object> result = new HashMap<>();
+                if (cond.matches(BOOLN)) {
+                    boolResult = cond;
+                } else if (cond.matches(IDENT)) {
+                    result = retrieveVariable(cond);
                     if (result == null) {
                         valueMap.put("ERROR", "Variable '" + cond + "' doesn't exist.");
                         valueMap.put("LNUM", lnum + i);
                         return valueMap;
                     }
-
-                    if (result.get("VALUE").equals("true")) {
-                        i++;
-                        while (!(lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
-                                || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
-                                || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
-                            if (i < lines.size()) {
-                                sb.append(lines.elementAt(i).strip()).append("\n");
-                                i++;
-                            } else {
-                                break;
-                            }
-                        }
-
-                        boolean isClosed = lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
-                                || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
-                                || lines.elementAt(i).strip().matches("\\s*endif\\s*");
-
-                        if (!isClosed) {
-                            valueMap.put("ERROR", "Missing 'endif' statement.");
-                            valueMap.put("LNUM", lnum + i);
-                        } else {
-                            valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
-                            return valueMap;
-                        }
-                    }
-                } else if (cond.matches(EXPR)) {
-                    HashMap<String, Object> result = evaluateExpression(cond);
+                    boolResult = (String) result.get("VALUE");
+                } else if (cond.matches(REXPR)) {
+                    result = evaluateExpression(cond);
                     if (result.containsKey("ERROR")) {
                         result.put("LNUM", lnum + i);
                         return result;
                     }
+                    boolResult = (String) result.get("RESULT");
+                } else {
+                    valueMap.put("ERROR", "Invalid condition.");
+                    valueMap.put("LNUM", lnum + i);
+                    return valueMap;
+                }
 
-                    if (result.get("RESULT").equals("true")) {
-                        i++;
-                        while (!(lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
-                                || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
-                                || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
-                            if (i < lines.size()) {
-                                sb.append(lines.elementAt(i).strip()).append("\n");
-                                i++;
-                            } else {
-                                break;
-                            }
-                        }
-
-                        boolean isClosed = lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
-                                || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
-                                || lines.elementAt(i).strip().matches("\\s*endif\\s*");
-
-                        if (!isClosed) {
-                            valueMap.put("ERROR", "Missing 'endif' statement.");
-                            valueMap.put("LNUM", lnum + i);
+                if (boolResult.equals("true")) {
+                    i++;
+                    while (!(lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
+                            || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
+                            || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
+                        if (i < lines.size()) {
+                            sb.append(lines.elementAt(i).strip()).append("\n");
+                            i++;
                         } else {
-                            valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
-                            return valueMap;
+                            break;
                         }
+                    }
+
+                    if (lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
+                            || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
+                            || lines.elementAt(i).strip().matches("\\s*endif\\s*")) {
+                        valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
+                        break;
+                    } else {
+                        valueMap.put("ERROR", "Missing 'endif' statement.");
+                        valueMap.put("LNUM", lnum + i);
+                        return valueMap;
+                    }
+                } else if (boolResult.equals("false")) {
+                    i++;
+                    while (!(lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
+                            || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
+                            || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
+                        if (i < lines.size()) {
+                            sb.append(lines.elementAt(i).strip()).append("\n");
+                            i++;
+                        } else {
+                            break;
+                        }
+                    }
+
+                    if (!(lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
+                            || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
+                            || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
+
+                        valueMap.put("ERROR", "Missing 'endif' statement.");
+                        valueMap.put("LNUM", lnum + i);
+                        return valueMap;
+                    } else {
+                        i--;
                     }
                 }
             } else if (lines.elementAt(i).strip().matches(GRAMMAR_ELSE)) {
                 StringBuilder sb = new StringBuilder();
                 i++;
-                while (!(lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
-                        || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
-                        || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
+                while (!(lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
                     if (i < lines.size()) {
                         sb.append(lines.elementAt(i).strip()).append("\n");
                         i++;
@@ -417,21 +423,23 @@ public class MyInterpreter {
                     }
                 }
 
-                boolean isClosed = lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
-                        || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
-                        || lines.elementAt(i).strip().matches("\\s*endif\\s*");
-
-                if (!isClosed) {
+                if (lines.elementAt(i).strip().matches("\\s*endif\\s*")) {
+                    valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
+                    break;
+                } else {
                     valueMap.put("ERROR", "Missing 'endif' statement.");
                     valueMap.put("LNUM", lnum + i);
-                } else {
-                    valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
                     return valueMap;
                 }
             } else if (lines.elementAt(i).strip().matches("\\s*endif\\s*")) {
+                break;
+            } else {
+                valueMap.put("ERROR", "Invalid condition.");
+                valueMap.put("LNUM", lnum + i);
                 return valueMap;
             }
         }
+
         return valueMap;
     }
     // retrieve matching variables
@@ -496,7 +504,7 @@ public class MyInterpreter {
         String sanitizedExpr = sanitizeExpression(expression);
 
         String fstring = sanitizedExpr;
-        if (sanitizedExpr.split(ROPRT).length > 0) {
+        if (sanitizedExpr.split(ROPRT).length > 1) {
             for (String s : sanitizedExpr.split(ROPRT)) {
                 s = s.strip();
                 if (s.matches(AEXPR)) {
@@ -580,16 +588,12 @@ public class MyInterpreter {
                     }
                     operators.pop(); // Pop the '('
                 } else if (tokens[i] == '<'
-                        || tokens[i] == '>'
-                        || tokens[i] == '!'
-                        || tokens[i] == '=') {
+                        || tokens[i] == '>') {
                     StringBuilder sb = new StringBuilder();
 
                     while (i < tokens.length
                             && tokens[i] == '<'
-                            || tokens[i] == '>'
-                            || tokens[i] == '!'
-                            || tokens[i] == '=') {
+                            || tokens[i] == '>') {
                         sb.append(tokens[i]);
                         i++;
                     }
@@ -617,8 +621,8 @@ public class MyInterpreter {
         if (operator2 == "(" || operator2 == ")") {
             return false;
         }
-        return (operator1 != "<" && operator1 != ">" && operator1 != "<=" && operator1 != ">=")
-                || (operator2 != "!=" && operator2 != "==");
+        return (operator1 != "<" && operator1 != ">" && operator1 != "<<" && operator1 != ">>")
+                || (operator2 != "<>" && operator2 != "><");
     }
 
     public static double applyRelationalOperator(
@@ -630,13 +634,13 @@ public class MyInterpreter {
                 result = a < b;
             case ">" ->
                 result = a > b;
-            case "<=" ->
+            case "<<" ->
                 result = a <= b;
-            case ">=" ->
+            case ">>" ->
                 result = a >= b;
-            case "!=" ->
+            case "<>" ->
                 result = a != b;
-            case "==" ->
+            case "><" ->
                 result = a == b;
 
             default ->

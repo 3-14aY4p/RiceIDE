@@ -105,6 +105,8 @@ public final class GUI_Main extends javax.swing.JFrame {
                                               dec y <- 1.3;
                                               int x <- 2;
                                               
+                                              echo();
+                                              
                                               boo isNeedSleep <- true;
                                               if (isNeedSleep):
                                                 echo("i need sleep.");
@@ -826,6 +828,7 @@ public final class GUI_Main extends javax.swing.JFrame {
 
         HashMap<String, Stack> compiledCode
                 = MyInterpreter.compileCode(sourceCode);
+        compiledCode = MyInterpreter.compileCode(sourceCode);
 
         Stack<HashMap<String, Object>> vars = compiledCode.get("VARS");
         Stack<HashMap<String, Object>> prnt = compiledCode.get("PRNT");

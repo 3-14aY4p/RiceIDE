@@ -44,7 +44,7 @@ import javax.swing.LookAndFeel;
  * [x] proper tabulation
  * [x] * mark file with changes
  * [x] undo & redo text
- * [x] syntax highlighter
+ * [x] syntax highlighter   // FIXME: not perfect; undos style on loaded file
  * [x] only highlight when custom file ext is used
  * 
  * FILE HANDLING
@@ -60,14 +60,14 @@ import javax.swing.LookAndFeel;
  * 
  * PARSER
  * [x] print statement
- * [x] variable declaration & assignment
+ * [x] variable initialization
+ * ++ [ ] separation of declaration
+ * ++     & assignment/reassignment
  * [x] parse arithmetic expressions
  * [x] parse relational expressions
- * [?] if-else statement
- *      [ ] FIXME: variable won't get recognized unless 
- *          there is a space in-between declaration and
- *          usage inside condition
- *          
+ * [x] if-else statement
+ * [ ] while loops
+ *     
  * RUN CODE
  * [x] display output
  * [x] display status
