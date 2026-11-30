@@ -179,7 +179,7 @@ public class MyTextLineNumber extends JPanel
      * <li>MyTextLineNumber.RIGHT (default)
      * </ul>
      *
-     * @param currentLineForeground the Color used to render the current line
+     * @param digitAlignment
      */
     public void setDigitAlignment(float digitAlignment) {
         this.digitAlignment
@@ -232,6 +232,8 @@ public class MyTextLineNumber extends JPanel
 
     /**
      * Draw the line numbers
+     *
+     * @param g
      */
     @Override
     public void paintComponent(Graphics g) {
@@ -279,11 +281,7 @@ public class MyTextLineNumber extends JPanel
         int caretPosition = component.getCaretPosition();
         Element root = component.getDocument().getDefaultRootElement();
 
-        if (root.getElementIndex(rowStartOffset) == root.getElementIndex(caretPosition)) {
-            return true;
-        } else {
-            return false;
-        }
+        return root.getElementIndex(rowStartOffset) == root.getElementIndex(caretPosition);
     }
 
     /*
@@ -403,22 +401,19 @@ public class MyTextLineNumber extends JPanel
         //  View of the component has not been updated at the time
         //  the DocumentEvent is fired
 
-        SwingUtilities.invokeLater(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    int endPos = component.getDocument().getLength();
-                    Rectangle rect = (Rectangle) component.modelToView2D(endPos);
+        SwingUtilities.invokeLater(() -> {
+            try {
+                int endPos = component.getDocument().getLength();
+                Rectangle rect = (Rectangle) component.modelToView2D(endPos);
 
-                    if (rect != null && rect.y != lastHeight) {
-                        setPreferredWidth();
+                if (rect != null && rect.y != lastHeight) {
+                    setPreferredWidth();
 //                        repaint();
-                        getParent().repaint();
-                        lastHeight = rect.y;
-                    }
-                } catch (BadLocationException ex) {
-                    /* nothing to do */ }
-            }
+                    getParent().repaint();
+                    lastHeight = rect.y;
+                }
+            } catch (Exception e) {
+                /* nothing to do */ }
         });
     }
 
@@ -427,9 +422,9 @@ public class MyTextLineNumber extends JPanel
 //
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (evt.getNewValue() instanceof Font) {
+        if (evt.getNewValue() instanceof Font font) {
             if (updateFont) {
-                Font newFont = (Font) evt.getNewValue();
+                Font newFont = font;
                 setFont(newFont);
                 lastDigits = 0;
                 setPreferredWidth();

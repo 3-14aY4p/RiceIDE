@@ -4,6 +4,7 @@
  */
 package Application;
 
+import Compiler.MyInterpreter;
 import Components.*;
 
 import java.awt.Component;
@@ -19,6 +20,8 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Stack;
 import java.util.concurrent.ExecutionException;
 import javax.swing.ImageIcon;
 import javax.swing.JEditorPane;
@@ -38,7 +41,7 @@ import javax.swing.tree.DefaultTreeModel;
  *
  * @author tianmei
  */
-public class GUI_Main extends javax.swing.JFrame {
+public final class GUI_Main extends javax.swing.JFrame {
 
     // retrieve machine OS & current session
     private static final String OS = System.getProperty("os.name").toLowerCase();
@@ -95,12 +98,23 @@ public class GUI_Main extends javax.swing.JFrame {
         welcomeTab.setText(
                 welcomeTab.getText() + "\n" + """
                                               # this is a comment
-                                              echo "hello world.";
+                                              echo("hello world.");
                                               
                                               boo b <- false;
                                               str z <- "why";
                                               dec y <- 1.3;
                                               int x <- 2;
+                                              
+                                              boo isNeedSleep <- true;
+                                              if (isNeedSleep):
+                                                echo("i need sleep.");
+                                                echo("i need sleep, please.");
+                                                echo("do i need to beg...??");
+                                              elif (x > y):
+                                                echo("wow...");
+                                              else:
+                                                echo("nothing ever happens");
+                                              endif
                                               """
         );
     }
@@ -597,7 +611,7 @@ public class GUI_Main extends javax.swing.JFrame {
         if (!fileName.matches(".*\\" + customFileExt)) {
             isCustomFile = false;
         }
-        
+
         createTab(fileName, false, isCustomFile);
         MyTextPane textPane = getSelectedTextPane();
 
@@ -625,7 +639,6 @@ public class GUI_Main extends javax.swing.JFrame {
 
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, false))) {
             writer.write(editorPane.getText());
-            writer.close();
         } catch (IOException e) {
             JOptionPane.showMessageDialog(null, "Failed to save file.");
         }
@@ -744,7 +757,7 @@ public class GUI_Main extends javax.swing.JFrame {
     }
 
     void onOptionsPressed() {
-        // TODO: Options GUI
+        new GUI_Options().setVisible(true);
     }
 
     // EDITOR: INTERACTIONS
@@ -809,7 +822,45 @@ public class GUI_Main extends javax.swing.JFrame {
 
     // RUNNING THE PROGRAM
     void onRunPressed() {
-        // TODO: Run Code
+        String sourceCode = getSelectedTextPane().getText();
+
+        HashMap<String, Stack> compiledCode
+                = MyInterpreter.compileCode(sourceCode);
+
+        Stack<HashMap<String, Object>> vars = compiledCode.get("VARS");
+        Stack<HashMap<String, Object>> prnt = compiledCode.get("PRNT");
+        Stack<HashMap<String, Object>> errs = compiledCode.get("ERRS");
+
+        if (errs.isEmpty()) {
+            tpn_output.setText("""
+        --- no errors found ---
+        -------------------------------------------
+        BUILD SUCCESS
+        -------------------------------------------
+        """);
+            tpn_status.setText("[STATUS]: NO ERRORS found in program.\n");
+
+            for (HashMap hm : prnt) {
+                tpn_output.setText(tpn_output.getText() + "\n" + hm.get("TEXT"));
+            }
+            for (HashMap hm : vars) {
+                tpn_status.setText(tpn_status.getText() + "\n" + hm);
+            }
+        } else {
+            for (HashMap hm : errs) {
+                tpn_output.setText("""
+        --- errors found in program ---
+        -------------------------------------------
+        BUILD FAILED
+        -------------------------------------------
+        """);
+                tpn_status.setText("[STATUS]: ERRORS found in program.\n");
+
+                tpn_status.setText(
+                        tpn_status.getText() + "\n" + String.format("+ <ln %d>\t%s", hm.get("LNUM"),
+                        hm.get("ERROR")));
+            }
+        }
     }
 
     // MENUBAR: FILE
