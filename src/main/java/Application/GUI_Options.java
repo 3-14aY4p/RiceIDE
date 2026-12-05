@@ -83,22 +83,22 @@ public class GUI_Options extends javax.swing.JFrame {
 
         cmb_themes.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "FlatLightLaf", "FlatDarkLaf" }));
         jPanel1.add(cmb_themes);
-        cmb_themes.setBounds(140, 60, 180, 24);
+        cmb_themes.setBounds(140, 60, 180, 23);
 
         btn_cancel.setText("Cancel");
         btn_cancel.addActionListener(this::btn_cancelActionPerformed);
         jPanel1.add(btn_cancel);
-        btn_cancel.setBounds(230, 260, 72, 24);
+        btn_cancel.setBounds(250, 260, 72, 23);
 
         btn_save.setText("Save");
         btn_save.addActionListener(this::btn_saveActionPerformed);
         jPanel1.add(btn_save);
-        btn_save.setBounds(130, 260, 72, 24);
+        btn_save.setBounds(160, 260, 72, 23);
 
         getContentPane().add(jPanel1);
-        jPanel1.setBounds(0, 0, 330, 300);
+        jPanel1.setBounds(0, 0, 340, 300);
 
-        setSize(new java.awt.Dimension(328, 328));
+        setSize(new java.awt.Dimension(348, 328));
         setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 

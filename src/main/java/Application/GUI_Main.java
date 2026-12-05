@@ -95,30 +95,6 @@ public final class GUI_Main extends javax.swing.JFrame {
         // TODO: creating a welcome tab with basic syntax as reference
         createTab("welcome" + customFileExt, true, true);
         MyTextPane welcomeTab = getSelectedTextPane();
-        welcomeTab.setText(
-                welcomeTab.getText() + "\n" + """
-                                              # this is a comment
-                                              echo("hello world.");
-                                              
-                                              boo b <- false;
-                                              str z <- "why";
-                                              dec y <- 1.3;
-                                              int x <- 2;
-                                              
-                                              echo();
-                                              
-                                              boo isNeedSleep <- true;
-                                              if (isNeedSleep):
-                                                echo("i need sleep.");
-                                                echo("i need sleep, please.");
-                                                echo("do i need to beg...??");
-                                              elif (x > y):
-                                                echo("wow...");
-                                              else:
-                                                echo("nothing ever happens");
-                                              endif
-                                              """
-        );
     }
 
     /**

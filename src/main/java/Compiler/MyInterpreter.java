@@ -60,6 +60,7 @@ public class MyInterpreter {
 
     // keywords
     final static String DTYPE = "(int|dec|str|boo)";
+    final static String KWORD = "(if|elif|else|endif|true|false|int|dec|str|boo)";
 
     // grammar rules
     final static String GRAMMAR_VAR = "\\s*" + DTYPE + "\\s+"
@@ -68,7 +69,9 @@ public class MyInterpreter {
 
     final static String GRAMMAR_PRN = "\\s*echo\\s*\\((.*)\\)\\s*;";
 
+    final static String GRAMMAR_LOOP = "\\s*while\\s*\\((.*)\\)\\s*:";
     final static String GRAMMAR_COND = "\\s*(if|elif)\\s*\\((.*)\\)\\s*:";
+
     final static String GRAMMAR_IF = "\\s*if\\s*\\((.*)\\)\\s*:";
     final static String GRAMMAR_ELIF = "\\s*elif\\s*\\((.*)\\)\\s*:";
     final static String GRAMMAR_ELSE = "\\s*else\\s*:";
@@ -125,48 +128,56 @@ public class MyInterpreter {
         // storage for all the evaluations
         Stack<HashMap<String, Object>> blocks = new Stack<>();
 
-        for (int i = 0; i < lines.size(); i++) {
-            // skips whitespace, comments, and passes
-            if (lines.elementAt(i).isBlank()
-                    || lines.elementAt(i).strip().startsWith(COMNTPRFX)
-                    || lines.elementAt(i).strip().matches("...")) {
-                continue;
-            }
+        try {
+            for (int i = 0; i < lines.size(); i++) {
+                // skips whitespace, comments, and passes
+                if (lines.elementAt(i).isBlank()
+                        || lines.elementAt(i).strip().startsWith(COMNTPRFX)
+                        || lines.elementAt(i).strip().matches("...")) {
+                    continue;
+                }
 
-            if (lines.elementAt(i).strip().matches("^" + DTYPE + ".*")) {
-                HashMap<String, Object> hashMap = parseVariableAssignment(startsAt + i + 1, lines.elementAt(i).strip());
-                hashMap.put("LNUM", startsAt + i + 1);
-                blocks.push(hashMap);
-            } else if (lines.elementAt(i).strip().matches("^echo.*")) {
-                HashMap<String, Object> hashMap = parsePrintStatement(startsAt + i + 1, lines.elementAt(i).strip());
-                hashMap.put("LNUM", startsAt + i + 1);
-                blocks.push(hashMap);
-            } else if (lines.elementAt(i).strip().matches("^if.*")) {
-                StringBuilder sb = new StringBuilder();
-                while (!lines.elementAt(i).equals("endif")) {
-                    sb.append(lines.elementAt(i)).append("\n");
-                    i++;
-                }
-                if (i == lines.size() - 1 && !lines.elementAt(i).equals("endif")) {
-                    HashMap<String, Object> hashMap = new HashMap<>();
-                    hashMap.put("ERROR", "Missing 'endif' statement.");
+                if (lines.elementAt(i).strip().matches("^" + DTYPE + ".*")) {
+                    HashMap<String, Object> hashMap = parseVariableAssignment(startsAt + i + 1, lines.elementAt(i).strip());
                     hashMap.put("LNUM", startsAt + i + 1);
                     blocks.push(hashMap);
+                } else if (lines.elementAt(i).strip().matches("^echo.*")) {
+                    HashMap<String, Object> hashMap = parsePrintStatement(startsAt + i + 1, lines.elementAt(i).strip());
+                    hashMap.put("LNUM", startsAt + i + 1);
+                    blocks.push(hashMap);
+                } else if (lines.elementAt(i).strip().matches("^if.*")) {
+                    StringBuilder sb = new StringBuilder();
+                    while (!lines.elementAt(i).equals("endif")) {
+                        sb.append(lines.elementAt(i)).append("\n");
+                        i++;
+                    }
+                    if (i == lines.size() - 1 && !lines.elementAt(i).equals("endif")) {
+                        HashMap<String, Object> hashMap = new HashMap<>();
+                        hashMap.put("ERROR", "Missing 'endif' statement.");
+                        hashMap.put("LNUM", startsAt + i + 1);
+                        blocks.push(hashMap);
+                    } else {
+                        sb.append(lines.elementAt(i)).append("\n");
+                        HashMap<String, Object> hashMap
+                                = parseConditionStatement(startsAt + i + 1, sb.toString());
+                        hashMap.put("LNUM", startsAt + i + 1);
+                        blocks.push(hashMap);
+                    }
                 } else {
-                    sb.append(lines.elementAt(i)).append("\n");
-                    HashMap<String, Object> hashMap
-                            = parseConditionStatement(startsAt + i + 1, sb.toString());
+                    HashMap<String, Object> hashMap = new HashMap<>();
+                    hashMap.put("ERROR", "Unable to parse line");
                     hashMap.put("LNUM", startsAt + i + 1);
                     blocks.push(hashMap);
                 }
-            } else {
-                HashMap<String, Object> hashMap = new HashMap<>();
-                hashMap.put("ERROR", "Unable to parse line");
-                hashMap.put("LNUM", startsAt + i + 1);
-                blocks.push(hashMap);
             }
+            return blocks;
+        } catch (Exception e) {
+            HashMap<String, Object> hashMap = new HashMap<>();
+            hashMap.put("ERROR", "Compilation failed.");
+            blocks.push(hashMap);
+
+            return blocks;
         }
-        return blocks;
     }
 
     public static HashMap<String, Object> parsePrintStatement(int lnum, String codeBlock) {
@@ -237,14 +248,14 @@ public class MyInterpreter {
 
         boolean isTypeValid = false;
 
-        if (ident.matches(BOOLN)) {
+        if (ident.matches(KWORD)) {
             valueMap.put("ERROR", "'" + value + "' is a reserved keyword.");
             return valueMap;
         }
 
         // first filter out the values that match IDENT and EXPR
         // we will check for the dtype of expression again later
-        if (value.matches(IDENT) && !value.matches(BOOLN)) {
+        if (value.matches(IDENT) && !value.matches(KWORD)) {
             HashMap<String, Object> var = retrieveVariable(value);
             if (var == null) {
                 valueMap.put("ERROR", "Variable '" + value + "' doesn't exist.");
@@ -260,6 +271,8 @@ public class MyInterpreter {
                 valueMap.put("DTYPE", varDtype);
                 valueMap.put("IDENT", varIdent);
                 valueMap.put("VALUE", varValue);
+
+                return valueMap;
             }
         } else if (value.matches(EXPR)) {
             HashMap<String, Object> evalResult = evaluateExpression(value);
@@ -311,7 +324,6 @@ public class MyInterpreter {
         return valueMap;
     }
 
-    // TODO: Parse if-statements
     public static HashMap<String, Object> parseConditionStatement(int lnum, String codeBlock) {
         // return value
         HashMap<String, Object> valueMap = new HashMap<>();
@@ -326,14 +338,14 @@ public class MyInterpreter {
             if (lines.elementAt(i).strip().matches(GRAMMAR_COND)) {
                 if (!m.find()) {
                     valueMap.put("ERROR", "Invalid condition.");
-                    valueMap.put("LNUM", lnum + i);
+                    valueMap.put("LNUM", lnum);
                     return valueMap;
                 }
 
                 String cond = m.group(2);
                 if (cond.isBlank()) {
                     valueMap.put("ERROR", "Condition is blank.");
-                    valueMap.put("LNUM", lnum + i);
+                    valueMap.put("LNUM", lnum);
                     return valueMap;
                 }
 
@@ -347,20 +359,20 @@ public class MyInterpreter {
                     result = retrieveVariable(cond);
                     if (result == null) {
                         valueMap.put("ERROR", "Variable '" + cond + "' doesn't exist.");
-                        valueMap.put("LNUM", lnum + i);
+                        valueMap.put("LNUM", lnum);
                         return valueMap;
                     }
                     boolResult = (String) result.get("VALUE");
                 } else if (cond.matches(REXPR)) {
                     result = evaluateExpression(cond);
                     if (result.containsKey("ERROR")) {
-                        result.put("LNUM", lnum + i);
+                        result.put("LNUM", lnum);
                         return result;
                     }
                     boolResult = (String) result.get("RESULT");
                 } else {
                     valueMap.put("ERROR", "Invalid condition.");
-                    valueMap.put("LNUM", lnum + i);
+                    valueMap.put("LNUM", lnum);
                     return valueMap;
                 }
 
@@ -380,11 +392,11 @@ public class MyInterpreter {
                     if (lines.elementAt(i).strip().matches(GRAMMAR_ELIF)
                             || lines.elementAt(i).strip().matches(GRAMMAR_ELSE)
                             || lines.elementAt(i).strip().matches("\\s*endif\\s*")) {
-                        valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
+                        valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum));
                         break;
                     } else {
                         valueMap.put("ERROR", "Missing 'endif' statement.");
-                        valueMap.put("LNUM", lnum + i);
+                        valueMap.put("LNUM", lnum);
                         return valueMap;
                     }
                 } else if (boolResult.equals("false")) {
@@ -405,7 +417,7 @@ public class MyInterpreter {
                             || lines.elementAt(i).strip().matches("\\s*endif\\s*"))) {
 
                         valueMap.put("ERROR", "Missing 'endif' statement.");
-                        valueMap.put("LNUM", lnum + i);
+                        valueMap.put("LNUM", lnum);
                         return valueMap;
                     } else {
                         i--;
@@ -424,26 +436,25 @@ public class MyInterpreter {
                 }
 
                 if (lines.elementAt(i).strip().matches("\\s*endif\\s*")) {
-                    valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum + i));
+                    valueMap.put("IF-STMT", parseBlocks(sb.toString(), lnum));
                     break;
                 } else {
                     valueMap.put("ERROR", "Missing 'endif' statement.");
-                    valueMap.put("LNUM", lnum + i);
+                    valueMap.put("LNUM", lnum);
                     return valueMap;
                 }
             } else if (lines.elementAt(i).strip().matches("\\s*endif\\s*")) {
                 break;
             } else {
                 valueMap.put("ERROR", "Invalid condition.");
-                valueMap.put("LNUM", lnum + i);
+                valueMap.put("LNUM", lnum);
                 return valueMap;
             }
         }
-
         return valueMap;
     }
-    // retrieve matching variables
 
+    // retrieve matching variables
     public static HashMap<String, Object> retrieveVariable(String identifier) {
         // return value
         HashMap<String, Object> variable = new HashMap<>();
@@ -539,7 +550,7 @@ public class MyInterpreter {
     }
 
     public static HashMap<String, Object> evaluateRelationalExpression(String expression) {
-        // dictionary to be returned
+        // return value
         HashMap<String, Object> result = new HashMap<>();
 
         if (!expression.matches(ROPRT)) {
@@ -547,7 +558,6 @@ public class MyInterpreter {
         }
 
         try {
-            // split source code per horizontal whitespace character
             char[] tokens = expression.toCharArray();
 
             Stack<String> operators = new Stack();
@@ -567,6 +577,8 @@ public class MyInterpreter {
                         i++;
                     }
 
+                    // last ditch attempt at trying to 'fix' 
+                    // multiple points error; DO NOT REMOVE
                     Pattern p = Pattern.compile("(" + DECML + ").*");
                     Matcher m = p.matcher(sb.toString());
 
@@ -611,7 +623,6 @@ public class MyInterpreter {
             String res = Boolean.toString(integerToBoolean(values.pop().intValue()));
             result.put("RESULT", res);
         } catch (Exception e) {
-            e.printStackTrace();
             result.put("ERROR", "Illegal relational expression.");
         }
         return result;
@@ -625,8 +636,7 @@ public class MyInterpreter {
                 || (operator2 != "<>" && operator2 != "><");
     }
 
-    public static double applyRelationalOperator(
-            String operator, double b, double a) {
+    public static double applyRelationalOperator(String operator, double b, double a) {
         boolean result = false;
 
         switch (operator) {

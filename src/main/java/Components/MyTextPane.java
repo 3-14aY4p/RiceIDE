@@ -102,7 +102,7 @@ public class MyTextPane extends JTextPane implements UndoableEditListener {
         }
         for (String s : DTYPE.split("\\|")) {
             StyleConstants.setForeground(doc.addStyle(s, col), pnk);
-        }
+        }  
         for (String s : CONDS.split("\\|")) {
             StyleConstants.setForeground(doc.addStyle(s, col), orn);
         }
@@ -151,10 +151,9 @@ public class MyTextPane extends JTextPane implements UndoableEditListener {
 
     @Override
     public void undoableEditHappened(UndoableEditEvent uee) {
+        undoManager.undoableEditHappened(uee);
         if (isCustomFile) {
             applySyntaxColors((MyStyledDocument) getStyledDocument());
         }
-
-        undoManager.undoableEditHappened(uee);
     }
 }
